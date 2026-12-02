@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Recommendation, RecStatus, Severity } from "../lib/api";
 import { useApi, usePaths } from "../lib/api-context";
 import { moneyShort, timeAgo } from "../lib/format";
+import { prefersReducedMotion } from "../lib/motion";
 
 const TABS: { status: RecStatus; label: string }[] = [
   { status: "open", label: "Open" },
@@ -65,6 +66,15 @@ export function Recommendations({ adAccountId, refreshKey }: { adAccountId?: str
   const [counts, setCounts] = useState<Record<RecStatus, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [toast, setToast] = useState<{ rec: Recommendation; next: Exclude<RecStatus, "resolved"> } | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // Hide the undo toast after a few seconds.
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const load = useCallback(async () => {
     try {
@@ -79,12 +89,35 @@ export function Recommendations({ adAccountId, refreshKey }: { adAccountId?: str
 
   useEffect(() => void load(), [load, refreshKey]);
 
-  async function act(rec: Recommendation, next: Exclude<RecStatus, "resolved">) {
+  /** Slide the card out, then collapse the space it leaves. Resolves immediately with reduced motion. */
+  async function animateOut(id: string) {
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-rec-id="${CSS.escape(id)}"]`);
+    if (!el || prefersReducedMotion() || !el.animate) return;
+    const height = el.offsetHeight;
+    await el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(40px)" }], {
+      duration: 200,
+      easing: "cubic-bezier(.4,0,1,1)",
+      fill: "forwards",
+    }).finished;
+    await el.animate(
+      [
+        { height: `${height}px`, marginBottom: "0px" },
+        // The list has a 10px gap; a matching negative margin closes it too.
+        { height: "0px", paddingTop: "0px", paddingBottom: "0px", borderWidth: "0px", marginBottom: "-10px" },
+      ],
+      { duration: 220, easing: "cubic-bezier(.2,0,0,1)", fill: "forwards" },
+    ).finished;
+  }
+
+  async function act(rec: Recommendation, next: Exclude<RecStatus, "resolved">, opts: { undo?: boolean } = {}) {
+    if (!opts.undo) await animateOut(rec.id);
     // Optimistic: drop it from this tab and adjust counts.
     setItems((prev) => prev?.filter((r) => r.id !== rec.id) ?? null);
     setCounts((prev) => (prev ? { ...prev, [rec.status]: prev[rec.status] - 1, [next]: prev[next] + 1 } : prev));
+    if (!opts.undo) setToast({ rec, next });
     try {
       await api.setRecommendationStatus(rec.id, next);
+      if (opts.undo) await load();
     } catch (e) {
       setError((e as Error).message);
       void load();
@@ -112,7 +145,10 @@ export function Recommendations({ adAccountId, refreshKey }: { adAccountId?: str
               onClick={() => setStatus(t.status)}
             >
               {t.label}
-              {counts && counts[t.status] > 0 && <span className="count">{counts[t.status]}</span>}
+              {counts && counts[t.status] > 0 && (
+                // Keyed by value so the "pop" animation replays when the number changes.
+                <span key={counts[t.status]} className="count">{counts[t.status]}</span>
+              )}
             </button>
           ))}
         </div>
@@ -124,9 +160,9 @@ export function Recommendations({ adAccountId, refreshKey }: { adAccountId?: str
       ) : items.length === 0 ? (
         <div className="card empty small">{EMPTY_TEXT[status]}</div>
       ) : (
-        <ul className="rec-list">
-          {items.map((r) => (
-            <li key={r.id} className={`card rec sev-${r.severity}`}>
+        <ul className="rec-list" ref={listRef} key={status}>
+          {items.map((r, i) => (
+            <li key={r.id} data-rec-id={r.id} className={`card rec sev-${r.severity}`} style={{ "--i": Math.min(i, 8) } as React.CSSProperties}>
               <div className="rec-top">
                 <span className={`sev sev-${r.severity}`}>
                   <SeverityIcon severity={r.severity} />
@@ -170,6 +206,28 @@ export function Recommendations({ adAccountId, refreshKey }: { adAccountId?: str
           ))}
         </ul>
       )}
+
+      {toast && (
+        <div className="toast" role="status" key={`${toast.rec.id}-${toast.next}`}>
+          <span>{TOAST_TEXT[toast.next]}</span>
+          <button
+            className="link small"
+            onClick={() => {
+              const { rec } = toast;
+              setToast(null);
+              void act({ ...rec, status: toast.next }, rec.status as Exclude<RecStatus, "resolved">, { undo: true });
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
     </section>
   );
 }
+
+const TOAST_TEXT: Record<Exclude<RecStatus, "resolved">, string> = {
+  accepted: "Marked as done",
+  dismissed: "Dismissed for 14 days",
+  open: "Moved back to Open",
+};

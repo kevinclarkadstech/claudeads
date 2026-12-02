@@ -17,20 +17,36 @@ function loadScript(): Promise<void> {
     s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     s.async = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error("Could not load verification"));
+    s.onerror = () => {
+      scriptLoading = null; // allow a retry
+      s.remove();
+      reject(new Error("Could not load verification"));
+    };
     document.head.appendChild(s);
   });
   return scriptLoading;
 }
 
-/** Cloudflare Turnstile widget. `resetKey` changes force a fresh token (tokens are single-use). */
-export function Turnstile({ siteKey, onToken, resetKey }: { siteKey: string; onToken: (t: string | null) => void; resetKey: number }) {
+/** Cloudflare Turnstile widget. Changing `resetKey` renders a fresh widget and token. */
+export function Turnstile({
+  siteKey,
+  onToken,
+  onLoadError,
+  resetKey,
+}: {
+  siteKey: string;
+  onToken: (t: string | null) => void;
+  onLoadError: () => void;
+  resetKey: number;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
 
+  // (Re)render the widget. A new resetKey rebuilds it, because tokens are single-use.
   useEffect(() => {
     let cancelled = false;
-    void loadScript().then(() => {
+    onToken(null);
+    loadScript().then(() => {
       if (cancelled || !ref.current || !window.turnstile) return;
       widgetId.current = window.turnstile.render(ref.current, {
         sitekey: siteKey,
@@ -39,20 +55,15 @@ export function Turnstile({ siteKey, onToken, resetKey }: { siteKey: string; onT
         "expired-callback": () => onToken(null),
         "error-callback": () => onToken(null),
       });
+    }, () => {
+      if (!cancelled) onLoadError();
     });
     return () => {
       cancelled = true;
       if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
       widgetId.current = null;
     };
-  }, [siteKey, onToken]);
-
-  useEffect(() => {
-    if (resetKey && widgetId.current && window.turnstile) {
-      onToken(null);
-      window.turnstile.reset(widgetId.current);
-    }
-  }, [resetKey, onToken]);
+  }, [siteKey, onToken, onLoadError, resetKey]);
 
   return <div ref={ref} className="turnstile" />;
 }

@@ -1,8 +1,10 @@
 import { useEffect } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { WaitlistForm } from "../components/WaitlistForm";
 import { trackOnce } from "../lib/tracking";
+import { prefersReducedMotion } from "../lib/motion";
 import { useSiteConfig } from "../lib/site";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 const CHECKS = [
   { title: "Wasted spend", text: "Ad sets and ads spending real money with zero conversions." },
@@ -38,7 +40,21 @@ const FAQ = [
 
 export function LandingPage() {
   const config = useSiteConfig();
+  const { hash } = useLocation();
   useEffect(() => trackOnce("landing_view"), []);
+
+  // Arriving with a #fragment (e.g. "Get early access" from the demo): scroll there after render,
+  // and for the waitlist put the cursor straight in the email field.
+  useEffect(() => {
+    if (!hash) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(hash.slice(1));
+      if (!target) return;
+      target.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+      if (hash === "#waitlist") target.querySelector<HTMLInputElement>("input[type=email]")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
 
   return (
     <div className="site">
@@ -48,6 +64,7 @@ export function LandingPage() {
           <a href="#how">How it works</a>
           <a href="#faq">FAQ</a>
           <Link to="/demo" className="button secondary small">Try the demo</Link>
+          <ThemeToggle />
         </nav>
       </header>
 

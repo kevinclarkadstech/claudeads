@@ -6,6 +6,7 @@ import { derive, money, num, pct, shortDate, timeAgo } from "../lib/format";
 import { LineChart } from "../components/LineChart";
 import { Recommendations } from "../components/Recommendations";
 import { AiReviewPanel } from "../components/AiReviewPanel";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 type Account = AdAccount & { nextManualSyncAt: string | null };
 
@@ -211,6 +212,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="shell">
       <header>
         <Link to={paths.home} className="brand">← AstuteAds</Link>
+        <span className="spacer" />
+        <ThemeToggle />
       </header>
       <main>{children}</main>
     </div>

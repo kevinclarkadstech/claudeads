@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { useSiteConfig } from "../lib/site";
 import { Logo, SiteFooter } from "./Landing";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 // NOTE: starting-point draft written for the waitlist + demo site. Have it reviewed before
 // relying on it, and update it before connecting real ad accounts.
@@ -13,6 +14,7 @@ export function PrivacyPage() {
         <Logo />
         <nav>
           <Link to="/demo" className="button secondary small">Try the demo</Link>
+          <ThemeToggle />
         </nav>
       </header>
       <main className="prose">

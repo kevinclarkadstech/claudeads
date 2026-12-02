@@ -39,6 +39,10 @@ export function WaitlistForm() {
   const [state, setState] = useState<"idle" | "sending" | "done" | "already">("idle");
   const [error, setError] = useState<string | null>(null);
   const onToken = useCallback((t: string | null) => setToken(t), []);
+  const onLoadError = useCallback(
+    () => setError("We couldn't load the spam check. An ad or script blocker may be stopping it; allow challenges.cloudflare.com or try again."),
+    [],
+  );
 
   const needsToken = !!config?.turnstileSiteKey;
 
@@ -46,7 +50,9 @@ export function WaitlistForm() {
     e.preventDefault();
     setError(null);
     if (needsToken && !token) {
-      setError("Please wait a moment for the security check to finish.");
+      // A failed script load is retried with a fresh widget.
+      setResetKey((k) => k + 1);
+      setError("Please wait a moment for the security check to finish, then try again.");
       return;
     }
     setState("sending");
@@ -113,7 +119,7 @@ export function WaitlistForm() {
           </label>
         ))}
       </fieldset>
-      {needsToken && <Turnstile siteKey={config!.turnstileSiteKey!} onToken={onToken} resetKey={resetKey} />}
+      {needsToken && <Turnstile siteKey={config!.turnstileSiteKey!} onToken={onToken} onLoadError={onLoadError} resetKey={resetKey} />}
       {error && <p className="error small" role="alert">{error}</p>}
       <button type="submit" disabled={state === "sending" || !config}>
         {state === "sending" ? "Joining…" : "Get early access"}
