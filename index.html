@@ -3,6 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Apply the saved theme before first paint (default: light) to avoid a flash.
+      try {
+        if (localStorage.getItem("astuteads-theme") === "dark") document.documentElement.dataset.theme = "dark";
+      } catch (e) {}
+    </script>
     <title>AstuteAds: find the leaks in your ad budget</title>
     <meta name="description" content="AstuteAds checks your Meta and Google Ads every day and tells you in plain English where money is being wasted and what to do about it." />
     <meta property="og:title" content="AstuteAds: find the leaks in your ad budget" />

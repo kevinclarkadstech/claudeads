@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Connections } from "../components/Connections";
 import { Recommendations } from "../components/Recommendations";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 export function DemoDashboard() {
   return (
@@ -8,6 +9,7 @@ export function DemoDashboard() {
       <header>
         <Link to="/" className="brand">AstuteAds</Link>
         <span className="muted small">demo@example.com</span>
+        <ThemeToggle />
       </header>
       <main>
         <h2>Your ad accounts</h2>

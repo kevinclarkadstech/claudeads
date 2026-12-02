@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { signOut, useSession } from "../lib/auth-client";
 import { Connections } from "../components/Connections";
 import { Recommendations } from "../components/Recommendations";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 type Me = { id: string; email: string; name: string };
 
@@ -23,6 +24,7 @@ export function DashboardPage() {
       <header>
         <strong>AstuteAds</strong>
         <span className="muted">{session?.user.email}</span>
+        <ThemeToggle />
         <button
           className="link"
           onClick={async () => {

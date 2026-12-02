@@ -109,7 +109,8 @@ export function LineChart({
             </text>
           ) : null,
         )}
-        <path className="series" d={path} />
+        {/* Keyed by the date range so the draw-in animation replays when the range changes. */}
+        <path key={`${points[0]?.date}-${n}`} className="series" d={path} pathLength={1} />
         {a && active !== null && (
           <g>
             <line className="crosshair" x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + innerH} />
