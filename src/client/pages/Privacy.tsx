@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { useSiteConfig } from "../lib/site";
-import { SiteFooter } from "./Landing";
+import { Logo, SiteFooter } from "./Landing";
 
 // NOTE: starting-point draft written for the waitlist + demo site. Have it reviewed before
 // relying on it, and update it before connecting real ad accounts.
@@ -10,7 +10,7 @@ export function PrivacyPage() {
   return (
     <div className="site">
       <header className="site-nav">
-        <Link to="/" className="logo">Astute<span>Ads</span></Link>
+        <Logo />
         <nav>
           <Link to="/demo" className="button secondary small">Try the demo</Link>
         </nav>

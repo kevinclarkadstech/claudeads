@@ -43,7 +43,7 @@ export function LandingPage() {
   return (
     <div className="site">
       <header className="site-nav">
-        <Link to="/" className="logo">Astute<span>Ads</span></Link>
+        <Logo />
         <nav>
           <a href="#how">How it works</a>
           <a href="#faq">FAQ</a>
@@ -154,6 +154,16 @@ export function LandingPage() {
 
       <SiteFooter contactEmail={config?.contactEmail} />
     </div>
+  );
+}
+
+/** Mark + wordmark, linking home. */
+export function Logo() {
+  return (
+    <Link to="/" className="logo" aria-label="AstuteAds home">
+      <img src="/favicon.svg" alt="" width={28} height={28} />
+      <span className="logo-text">Astute<span>Ads</span></span>
+    </Link>
   );
 }
 

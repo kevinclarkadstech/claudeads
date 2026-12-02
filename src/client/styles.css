@@ -171,7 +171,9 @@ button.small { font-size: 13px; padding: 6px 10px; }
 .site-nav nav { display: flex; align-items: center; gap: 18px; }
 .site-nav nav a:not(.button) { color: var(--muted); font-size: 15px; }
 .logo { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; color: var(--text); }
-.logo span { color: var(--accent); }
+.logo { display: inline-flex; align-items: center; gap: 9px; }
+.logo img { border-radius: 7px; }
+.logo-text span { color: var(--accent); }
 .logo:hover { text-decoration: none; }
 
 .hero { max-width: 1120px; margin: 0 auto; padding: 48px 16px 40px; display: grid; gap: 40px; grid-template-columns: 1.1fr 1fr; align-items: center; }
