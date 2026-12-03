@@ -10,6 +10,9 @@
  *     • Wasted spend        – one ad group spends but never converts
  *     • Budget-limited win  – one campaign has high ROAS and spends its whole budget
  *     • Tracking anomaly    – second account's conversions drop to 0 for the last 2 days
+ *   …and two issues that happened earlier and recovered, so "resolved" has real history:
+ *     • Recovered CPA spike   – a Meta ad set's conversion rate dropped 16–24 days ago, then recovered
+ *     • Recovered dead spend  – a Google ad group had zero conversions 12–21 days ago, then recovered
  */
 import type {
   AdsProvider,
@@ -113,7 +116,7 @@ interface AdProfile {
   baseFrequency: number;
   /** Day index (days ago) the ad launched; no delivery before it. */
   launchedDaysAgo: number;
-  anomaly?: "cpa_spike" | "fatigue" | "no_conversions" | "winner";
+  anomaly?: "cpa_spike" | "fatigue" | "no_conversions" | "winner" | "recovered_cpa_spike" | "recovered_no_conversions";
   trackingBreak?: boolean;
 }
 
@@ -151,8 +154,16 @@ export function buildTree(platform: Platform, accountExternalId: string): Accoun
 
     for (let gi = 0; gi < adGroupCount; gi++) {
       const groupId = id("g", ci, gi);
-      const groupAnomaly =
-        primary && ci === 0 && gi === 0 ? "cpa_spike" : primary && ci === 3 && gi === 1 ? "no_conversions" : undefined;
+      const groupAnomaly: AdProfile["anomaly"] =
+        primary && ci === 0 && gi === 0
+          ? "cpa_spike"
+          : primary && ci === 3 && gi === 1
+            ? "no_conversions"
+            : primary && platform === "meta" && ci === 1 && gi === 1
+              ? "recovered_cpa_spike"
+              : primary && platform === "google" && ci === 1 && gi === 0
+                ? "recovered_no_conversions"
+                : undefined;
       entities.push({
         level: "ad_group",
         externalId: groupId,
@@ -248,6 +259,8 @@ function adDay(platform: Platform, ad: AdProfile, date: string, daysAgo: number)
   }
   if (ad.anomaly === "cpa_spike" && daysAgo < 7) cvr *= 0.45;
   if (ad.anomaly === "no_conversions") cvr = 0;
+  if (ad.anomaly === "recovered_cpa_spike" && daysAgo >= 16 && daysAgo <= 24) cvr *= 0.4;
+  if (ad.anomaly === "recovered_no_conversions" && daysAgo >= 12 && daysAgo <= 21) cvr = 0;
   if (ad.anomaly === "winner") impressions *= 1.0; // capped by budget, so no growth
 
   const clicks = Math.round(impressions * ctr);

@@ -50,7 +50,8 @@ export const recommendations = new Hono<AuthedEnv>()
         .innerJoin(adAccount, eq(adAccount.id, recommendation.adAccountId))
         .leftJoin(adEntity, eq(adEntity.id, recommendation.entityId))
         .where(and(scope, eq(recommendation.status, status as Status)))
-        .orderBy(severityRank, desc(recommendation.updatedAt))
+        // Resolved: most recently cleared first. Otherwise most severe first.
+        .orderBy(...(status === "resolved" ? [desc(recommendation.updatedAt)] : [severityRank, desc(recommendation.updatedAt)]))
         .limit(200),
       db
         .select({ status: recommendation.status, count: sql<number>`count(*)::int` })

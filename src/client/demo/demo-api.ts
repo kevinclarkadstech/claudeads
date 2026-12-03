@@ -7,6 +7,7 @@ import { ACCOUNTS, buildTree, generateMetrics } from "../../worker/providers/moc
 import type { Platform, ProviderDailyMetric, ProviderEntity } from "../../worker/providers/types";
 import { contextFromProviderData } from "../../worker/rules/context";
 import { evaluate } from "../../worker/rules/rules";
+import { findResolvedIssues, type ResolvedIssue } from "../../worker/rules/history";
 import { fingerprintOf } from "../../worker/rules/fingerprint";
 import type { Finding, RuleContext } from "../../worker/rules/types";
 import { buildAccountSummary } from "../../worker/ai/summary";
@@ -74,6 +75,8 @@ interface AccountData {
   today: string;
   ctx: RuleContext;
   findings: Finding[];
+  /** Computed on first use: replays the rules over the past 30 days. */
+  resolved?: ResolvedIssue[];
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -175,6 +178,8 @@ export function createDemoApi(): Api {
       createdAt: new Date(state.firstVisit).toISOString(),
     };
     const statusOf = (recId: string) => state.recStatus[recId];
+    const day = (iso: string) =>
+      new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
     const entityInfo = (entityId: string | null) => {
       const e = entityId ? d.byExternal.get(entityId) : undefined;
       return { entityName: e?.name ?? null, entityLevel: e?.level ?? null };
@@ -197,6 +202,33 @@ export function createDemoApi(): Api {
         estimatedImpact: f.estimatedImpact as Recommendation["estimatedImpact"],
         status: st?.status ?? "open",
         updatedAt: new Date(st?.at ?? syncOf(id)?.at ?? state.firstVisit).toISOString(),
+      });
+    }
+
+    // Issues found by replaying the rules over past data that have since cleared.
+    d.resolved ??= findResolvedIssues({
+      account: d.ctx.account,
+      today: d.today,
+      entities: d.entities,
+      rows: d.rows,
+    });
+    for (const r of d.resolved) {
+      const f = r.finding;
+      out.push({
+        ...base,
+        id: `${id}|resolved|${fingerprintOf(f)}|${r.clearedOn}`,
+        entityId: f.entityId,
+        ...entityInfo(f.entityId),
+        source: "rule",
+        ruleId: f.ruleId,
+        severity: f.severity,
+        title: f.title,
+        body: `Flagged ${day(r.firstFlagged)}–${day(r.lastFlagged)}, no longer detected from ${day(r.clearedOn)}. At the time: ${f.body}`,
+        evidence: { ...f.evidence, firstFlagged: r.firstFlagged, lastFlagged: r.lastFlagged, clearedOn: r.clearedOn },
+        estimatedImpact: null,
+        status: "resolved",
+        createdAt: `${r.firstFlagged}T12:00:00.000Z`,
+        updatedAt: `${r.clearedOn}T12:00:00.000Z`,
       });
     }
 
@@ -339,7 +371,12 @@ export function createDemoApi(): Api {
       for (const r of all) counts[r.status]++;
       const recommendations = all
         .filter((r) => r.status === status)
-        .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || b.updatedAt.localeCompare(a.updatedAt));
+        // Resolved: most recently cleared first. Otherwise most severe first.
+        .sort((a, b) =>
+          status === "resolved"
+            ? b.updatedAt.localeCompare(a.updatedAt)
+            : SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || b.updatedAt.localeCompare(a.updatedAt),
+        );
       return { recommendations, counts };
     },
 

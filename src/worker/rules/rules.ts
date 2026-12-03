@@ -295,10 +295,18 @@ export const RULES: Record<string, Rule> = {
   low_ctr: lowCtr,
 };
 
-/** Run every rule and drop overlaps. */
+/**
+ * Run every rule and drop overlaps. `superseded` lists findings hidden because a more specific
+ * finding covers the same entity (e.g. low CTR on an ad that is now flagged for fatigue). Those
+ * issues haven't cleared, so callers must not report them as resolved.
+ */
+export function evaluateDetailed(ctx: RuleContext): { findings: Finding[]; superseded: Finding[] } {
+  const all = Object.values(RULES).flatMap((rule) => rule(ctx));
+  const fatigued = new Set(all.filter((f) => f.ruleId === "creative_fatigue").map((f) => f.entityId));
+  const isSuperseded = (f: Finding) => f.ruleId === "low_ctr" && fatigued.has(f.entityId);
+  return { findings: all.filter((f) => !isSuperseded(f)), superseded: all.filter(isSuperseded) };
+}
+
 export function evaluate(ctx: RuleContext): Finding[] {
-  const findings = Object.values(RULES).flatMap((rule) => rule(ctx));
-  // A fatigued ad's low CTR is the same story told twice; keep the more specific fatigue finding.
-  const fatigued = new Set(findings.filter((f) => f.ruleId === "creative_fatigue").map((f) => f.entityId));
-  return findings.filter((f) => !(f.ruleId === "low_ctr" && fatigued.has(f.entityId)));
+  return evaluateDetailed(ctx).findings;
 }
