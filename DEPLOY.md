@@ -66,7 +66,28 @@ npx wrangler d1 execute astuteads-waitlist --remote -c wrangler.public.jsonc \
 
 Add `--json` to any command to export the results.
 
+## Automatic deploys (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`:
+- **Check:** `npm ci`, type-check, tests, then both builds (public site and full app). A failing check blocks the deploy.
+- **Deploy:** after a merge or push to `main`, if the checks pass, it runs `npm run deploy:public`. It never deploys from pull requests.
+
+**One-time setup:**
+1. **Create a Cloudflare API token.** An account API token is best for CI, since it isn't tied to one person's login. Use
+   the **Edit Cloudflare Workers** template and limit it to your account. D1 access isn't required: without it, Wrangler
+   keeps the database the Worker is already connected to (it prints a "Skipping automatic provisioning" warning, which is
+   expected). To skip that lookup entirely, add the database's `database_id` (from `npx wrangler d1 list`) to the `DB`
+   binding in `wrangler.public.jsonc`.
+2. **Find your account ID.** It's on the Workers & Pages overview page in the dashboard (right-hand side).
+3. **Add both to GitHub.** Go to the repo's **Settings → Secrets and variables → Actions → New repository secret** and
+   add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+4. Optional: under **Settings → Environments → production**, add yourself as a required reviewer, so each deploy waits for
+   your approval.
+
+Worker secrets (for example `TURNSTILE_SECRET_KEY`) live in Cloudflare and aren't touched by deploys. To redeploy without
+code changes, use **Actions → CI → Run workflow** on `main`.
+
 ## Updating
 
-Change code, then run `npm run deploy:public`. Locally, `npm run dev:public` runs the public site at http://localhost:5173 with a
+Merge to `main` and GitHub Actions deploys it (see above). To deploy by hand, run `npm run deploy:public`. Locally, `npm run dev:public` runs the public site at http://localhost:5173 with a
 local D1 (Turnstile and the Pixel stay off while their settings are empty).
