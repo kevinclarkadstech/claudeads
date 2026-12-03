@@ -73,8 +73,11 @@ Add `--json` to any command to export the results.
 - **Deploy:** after a merge or push to `main`, if the checks pass, it runs `npm run deploy:public`. It never deploys from pull requests.
 
 **One-time setup:**
-1. **Create a Cloudflare API token.** Go to My Profile → **API Tokens → Create Token**, use the **Edit Cloudflare Workers**
-   template, and add the permission **Account → D1 → Edit**. Limit it to your account (and your zone, if asked).
+1. **Create a Cloudflare API token.** An account API token is best for CI, since it isn't tied to one person's login. Use
+   the **Edit Cloudflare Workers** template and limit it to your account. D1 access isn't required: without it, Wrangler
+   keeps the database the Worker is already connected to (it prints a "Skipping automatic provisioning" warning, which is
+   expected). To skip that lookup entirely, add the database's `database_id` (from `npx wrangler d1 list`) to the `DB`
+   binding in `wrangler.public.jsonc`.
 2. **Find your account ID.** It's on the Workers & Pages overview page in the dashboard (right-hand side).
 3. **Add both to GitHub.** Go to the repo's **Settings → Secrets and variables → Actions → New repository secret** and
    add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
