@@ -162,12 +162,28 @@ export function Recommendations({ adAccountId, refreshKey }: { adAccountId?: str
       ) : (
         <ul className="rec-list" ref={listRef} key={status}>
           {items.map((r, i) => (
-            <li key={r.id} data-rec-id={r.id} className={`card rec sev-${r.severity}`} style={{ "--i": Math.min(i, 8) } as React.CSSProperties}>
+            <li
+              key={r.id}
+              data-rec-id={r.id}
+              className={`card rec ${r.status === "resolved" ? "is-resolved" : `sev-${r.severity}`}`}
+              style={{ "--i": Math.min(i, 8) } as React.CSSProperties}
+            >
               <div className="rec-top">
-                <span className={`sev sev-${r.severity}`}>
-                  <SeverityIcon severity={r.severity} />
-                  {SEVERITY_LABEL[r.severity]}
-                </span>
+                {r.status === "resolved" ? (
+                  // A cleared issue isn't urgent any more: show that instead of its old severity.
+                  <span className="sev sev-resolved">
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+                      <circle cx="8" cy="8" r="7" fill="currentColor" />
+                      <path d="M4.8 8.2 7 10.4l4.2-4.6" fill="none" stroke="var(--surface)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    Resolved
+                  </span>
+                ) : (
+                  <span className={`sev sev-${r.severity}`}>
+                    <SeverityIcon severity={r.severity} />
+                    {SEVERITY_LABEL[r.severity]}
+                  </span>
+                )}
                 {r.source === "ai" && (
                   <span className="badge ai" title="Suggested by AI analysis">
                     AI{typeof r.evidence?.confidence === "string" ? ` · ${r.evidence.confidence} confidence` : ""}

@@ -47,6 +47,20 @@ describe("in-browser demo API", () => {
     expect(after.recommendations.find((r) => r.id === recommendations[0]!.id)).toBeUndefined();
   });
 
+  it("shows real resolved history from replaying the rules", async () => {
+    const { recommendations, counts } = await createDemoApi().recommendations("resolved");
+    expect(counts.resolved).toBe(recommendations.length);
+    expect(recommendations.length).toBeGreaterThan(0);
+    for (const r of recommendations) {
+      expect(r.status).toBe("resolved");
+      expect(r.body).toMatch(/^Flagged [A-Z][a-z]{2} \d+–[A-Z][a-z]{2} \d+, no longer detected from [A-Z][a-z]{2} \d+\. At the time: /);
+      expect(r.estimatedImpact).toBeNull();
+    }
+    // Resolved cards never duplicate an open one.
+    const open = new Set((await createDemoApi().recommendations("open")).recommendations.map((r) => `${r.ruleId}:${r.entityId}`));
+    for (const r of recommendations) expect(open.has(`${r.ruleId}:${r.entityId}`)).toBe(false);
+  });
+
   it("runs an AI review asynchronously and adds AI recommendations", async () => {
     const api = createDemoApi();
     expect((await api.aiReview("meta-us")).review).toBeNull();
